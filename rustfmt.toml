@@ -1,0 +1,4 @@
+# Code wraps at 120; prose - doc comments and their descriptions - wraps at 100.
+max_width = 120
+use_small_heuristics = "Max"
+reorder_imports = true

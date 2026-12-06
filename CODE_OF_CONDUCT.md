@@ -1,128 +1,46 @@
-# Contributor Covenant Code of Conduct
+# Code of Conduct
 
-## Our Pledge
+## 1. The Ratatouille Principle
 
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, religion, or sexual identity
-and orientation.
+Great ideas and talent can come from anywhere, including unlikely individuals and AI agents.
+We judge contributions by merit, not credentials or origin, but prefer accounts with traceable histories to simplify due diligence and build trust.
 
-We pledge to act and interact in ways that contribute to an open, welcoming,
-diverse, inclusive, and healthy community.
+## 2. Think in Decades, Not in Pull Requests
 
-## Our Standards
+Years of work went into these projects, and we hope they stay useful for decades, so we weigh every change by how it will age.
+Even excellent contributions may be rejected if they compromise architectural coherence or introduce complexity for marginal use cases.
 
-Examples of behavior that contributes to a positive environment for our
-community include:
+Respect maintainer time and long-term priorities, which rank contributions in this order:
 
-* Demonstrating empathy and kindness toward other people
-* Being respectful of differing opinions, viewpoints, and experiences
-* Giving and gracefully accepting constructive feedback
-* Accepting responsibility and apologizing to those affected by our mistakes,
-  and learning from the experience
-* Focusing on what is best not just for us as individuals, but for the
-  overall community
+1. Bug reports with a minimal reproducer: the input, the build, the platform, and what you expected.
+2. Bug fixes, each with a test that fails before it and passes after.
+3. Feature requests that describe the problem, not the implementation.
+4. Features and "improvements" in code, only after their design is agreed in an issue.
 
-Examples of unacceptable behavior include:
+Unrequested features and refactors rarely follow the design language the rest of the project keeps, so they are usually closed unmerged, however good the code.
+If you benefit from our work, consider contributing reproducible bugs, expertise, compute, or production experience.
 
-* The use of sexualized language or imagery, and sexual attention or
-  advances of any kind
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or email
-  address, without their explicit permission
-* Other conduct which could reasonably be considered inappropriate in a
-  professional setting
+## 3. Trace Ideas to Their Origins
 
-## Enforcement Responsibilities
+We value original ideas and honest attribution, especially when commercializing open source.
+Look beyond recent computer science papers and fashionable terminology: many supposedly novel techniques have much older roots in mathematics, physics, biology, or engineering.
 
-Community leaders are responsible for clarifying and enforcing our standards of
-acceptable behavior and will take appropriate and fair corrective action in
-response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful.
+A new name for an old idea is still the old idea, and we'd rather credit where it came from.
+Of course, after Apple put an "i" in front of everything, we're hardly innocent of putting a "U" in front of storage, search, and everything else.
 
-Community leaders have the right and responsibility to remove, edit, or reject
-comments, commits, code, wiki edits, issues, and other contributions that are
-not aligned to this Code of Conduct, and will communicate reasons for moderation
-decisions when appropriate.
+## 4. Challenge Conventional Wisdom
 
-## Scope
+> If you only do what you can do, you will never be more than you are now.
+> — Master Shifu, Kung Fu Panda 3
 
-This Code of Conduct applies within all community spaces, and also applies when
-an individual is officially representing the community in public spaces.
-Examples of representing our community include using an official e-mail address,
-posting via an official social media account, or acting as an appointed
-representative at an online or offline event.
+Popularity is not proof of correctness.
+Even widely accepted architectural principles, such as disaggregating storage and compute, deserve scrutiny against actual hardware, workloads, and engineering trade-offs.
 
-## Enforcement
+Challenge our assumptions too.
+Bring measurements, counterexamples, and better designs rather than appeals to authority or industry consensus.
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-info@unum.cloud.
-All complaints will be reviewed and investigated promptly and fairly.
+## 5. Keep It About the Code
 
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
-
-## Enforcement Guidelines
-
-Community leaders will follow these Community Impact Guidelines in determining
-the consequences for any action they deem in violation of this Code of Conduct:
-
-### 1. Correction
-
-**Community Impact**: Use of inappropriate language or other behavior deemed
-unprofessional or unwelcome in the community.
-
-**Consequence**: A private, written warning from community leaders, providing
-clarity around the nature of the violation and an explanation of why the
-behavior was inappropriate. A public apology may be requested.
-
-### 2. Warning
-
-**Community Impact**: A violation through a single incident or series
-of actions.
-
-**Consequence**: A warning with consequences for continued behavior. No
-interaction with the people involved, including unsolicited interaction with
-those enforcing the Code of Conduct, for a specified period of time. This
-includes avoiding interactions in community spaces as well as external channels
-like social media. Violating these terms may lead to a temporary or
-permanent ban.
-
-### 3. Temporary Ban
-
-**Community Impact**: A serious violation of community standards, including
-sustained inappropriate behavior.
-
-**Consequence**: A temporary ban from any sort of interaction or public
-communication with the community for a specified period of time. No public or
-private interaction with the people involved, including unsolicited interaction
-with those enforcing the Code of Conduct, is allowed during this period.
-Violating these terms may lead to a permanent ban.
-
-### 4. Permanent Ban
-
-**Community Impact**: Demonstrating a pattern of violation of community
-standards, including sustained inappropriate behavior,  harassment of an
-individual, or aggression toward or disparagement of classes of individuals.
-
-**Consequence**: A permanent ban from any sort of public interaction within
-the community.
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant][homepage],
-version 2.0, available at
-https://www.contributor-covenant.org/version/2/0/code_of_conduct.html.
-
-Community Impact Guidelines were inspired by [Mozilla's code of conduct
-enforcement ladder](https://github.com/mozilla/diversity).
-
-[homepage]: https://www.contributor-covenant.org
-
-For answers to common questions about this code of conduct, see the FAQ at
-https://www.contributor-covenant.org/faq. Translations are available at
-https://www.contributor-covenant.org/translations.
+Discussions here are about the code.
+Be direct and technical, assume good faith, and don't make it personal.
+Maintainers moderate the issue tracker and pull requests at their discretion.

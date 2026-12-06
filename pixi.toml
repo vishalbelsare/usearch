@@ -1,0 +1,64 @@
+# The workspace, and the `usearch` package the Mojo binding `dlopen`s. Built by the tree's own CMake, so the ISA
+# probes, the instantiation grid and the submodule pins are the ones every other SDK gets.
+
+[workspace]
+authors = ["Ash Vardanian <info@unum.cloud>"]
+channels = ["conda-forge", "https://conda.modular.com/max-nightly"]
+description = "One Proximity Graph for Search, Sparse Products & Attention across RAM, VRAM & NVMe"
+documentation = "https://www.unum.cloud/docs/usearch"
+homepage = "https://www.unum.cloud/docs/usearch"
+license = "Apache-2.0"
+license-file = "LICENSE"
+name = "usearch"
+platforms = [
+  { name = "linux-64-glibc239", platform = "linux-64", glibc = "2.39" },
+  { name = "linux-aarch64-glibc239", platform = "linux-aarch64", glibc = "2.39" },
+  { name = "osx-arm64-macos26", platform = "osx-arm64", macos = "26.0" },
+]
+preview = ["pixi-build"]
+readme = "README.md"
+repository = "https://github.com/unum-cloud/USearch"
+version = "3.0.0-rc.1"
+
+[workspace.target.linux-64.build-variants]
+c_stdlib_version = ["2.39"]
+
+[workspace.target.linux-aarch64.build-variants]
+c_stdlib_version = ["2.39"]
+
+# macOS builds at the Apple floor every Unum project shares, as `to_chars` for floats needs 13.3 or newer.
+[workspace.target.osx-arm64.build-variants]
+c_stdlib_version = ["26.0"]
+
+# A dependency of the environment too, so `pixi run` puts the library in the prefix `mojo build` bakes as runpath.
+[dependencies]
+mojo = "==1.3.0.dev2026111805" # ? Mojo minors and nightlies still change the language, so each, like this nightly, is adopted by hand
+usearch = { path = "." }
+
+# `mojo build` links against a MAX runtime that needs a newer glibc than conda-forge's default
+# sysroot, which otherwise fails with a wall of GLIBC_2.34 undefined references.
+[target.linux-64.dependencies]
+sysroot_linux-64 = ">=2.34"
+
+[target.linux-aarch64.dependencies]
+sysroot_linux-aarch64 = ">=2.34"
+
+[package]
+name = "usearch"
+version = "3.0.0-rc.1"
+
+[package.build]
+backend = { name = "pixi-build-cmake", version = "0.*" }
+
+# The backend defaults to a C++-only toolchain, and the C interface's own units compile as C. It also passes
+# `BUILD_SHARED_LIBS=ON`, which would split yyjson into a library the package never ships.
+[package.build.config]
+compilers = ["c", "cxx"]
+extra-args = [
+  "-DBUILD_SHARED_LIBS=OFF",
+  "-DUSEARCH_BUILD_LIBRARIES=1",
+]
+
+[tasks]
+build = { cmd = "mkdir -p build_mojo && mojo build -I mojo mojo/test.mojo -o build_mojo/mojo_test" }
+test = { cmd = "mojo run -I mojo mojo/test.mojo" }

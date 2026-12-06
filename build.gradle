@@ -1,19 +1,19 @@
-import org.gradle.internal.jvm.Jvm
-
 plugins {
     id 'java-library'
-    id 'c'
-    id 'cpp'
-    id 'maven-publish'
-    id 'signing'
+    id 'com.diffplug.spotless' version '7.2.1'
+    // The published artifact is Java only; these compile the interop suites, which check that the
+    // Java surface reads correctly from the other two languages that consume it.
+    id 'org.jetbrains.kotlin.jvm' version '2.4.20'
+    id 'scala'
 }
 
 group = "cloud.unum"
+description = "One Proximity Graph for Search, Sparse Products & Attention across RAM, VRAM & NVMe"
 version = file("VERSION").text.trim()
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_18
-    targetCompatibility = JavaVersion.VERSION_18
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 repositories {
@@ -28,7 +28,7 @@ sourceSets {
         }
         // Ensure native libraries are included in the main source set
         resources {
-            srcDirs "$buildDir/libs"
+            srcDirs layout.buildDirectory.dir("libs")
             include "usearch-native/**"
         }
     }
@@ -38,6 +38,12 @@ sourceSets {
         }
     }
 }
+
+// The Kotlin plugin adds every Java source directory to `main`'s and `test`'s own Kotlin sets, so both
+// are cleared - otherwise they sweep up the interop suites below and compile them against a classpath
+// holding no Kotlin test framework.
+sourceSets.main.kotlin.srcDirs = []
+sourceSets.test.kotlin.srcDirs = []
 
 task sourcesJar(type: Jar, dependsOn: classes) {
     archiveClassifier.set('sources')
@@ -56,77 +62,136 @@ task javadocJar(type: Jar, dependsOn: javadoc) {
 }
 
 dependencies {
-    testImplementation('junit:junit:4.13.2')
+    // Nullness is part of the published contract: `@NullMarked` on the package is what stops a
+    // Kotlin caller seeing platform types across the whole boundary. The annotations are erased at
+    // runtime, so the jar holds no dependency of its own.
+    compileOnly('org.jspecify:jspecify:1.0.0')
+
+
+    testCompileOnly('org.jspecify:jspecify:1.0.0')
+    testImplementation('org.junit.jupiter:junit-jupiter:5.11.4')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 }
 
-model {
-
-    components {
-        usearch(NativeLibrarySpec) {
-            sources {
-                cpp {
-                    source {
-                        srcDirs "java/cloud/unum/usearch"
-                        include "**/*.cpp"
-                    }
-                    exportedHeaders {
-                        srcDirs "include", "fp16/include", "simsimd/include", "${Jvm.current().javaHome}/include"
-                    }
-                }
-                c {
-                    source {
-                        srcDirs "simsimd/c/"
-                        include "**/*.c"
-                    }
-                    exportedHeaders {
-                        srcDirs "simsimd/include"
-                    }
-                }
-            }
-            binaries.withType(StaticLibraryBinarySpec) {
-                buildable = false
-            }
-            binaries.withType(SharedLibraryBinarySpec) {
-                if (targetPlatform.operatingSystem.linux) {
-                    cppCompiler.args '-I', "${Jvm.current().javaHome}/include/linux"
-                    cppCompiler.args '-D_FILE_OFFSET_BITS=64'
-                    cppCompiler.args '-std=c++11'
-                } else if (targetPlatform.operatingSystem.macOsX) {
-                    cppCompiler.args '-I', "${Jvm.current().javaHome}/include/darwin"
-                    cppCompiler.args '-D_FILE_OFFSET_BITS=64'
-                    cppCompiler.args '-std=c++11'
-                } else if (targetPlatform.operatingSystem.windows){
-                    cppCompiler.args "-I${Jvm.current().javaHome}/include/win32"
-                    cppCompiler.args '/std:c++11'
-                }
-                cppCompiler.args '-DUSEARCH_USE_FP16LIB=1'
-                cppCompiler.args '-DUSEARCH_USE_SIMSIMD=1'
-                cppCompiler.args '-DSIMSIMD_DYNAMIC_DISPATCH=1'
-                cppCompiler.args '-DSIMSIMD_NATIVE_BF16=0'
-                cppCompiler.args '-DSIMSIMD_NATIVE_F16=0'
-            }
-        }
+spotless {
+    format 'gradle', {
+        target '*.gradle'
+        trimTrailingWhitespace()
+        indentWithSpaces(4)
+        endWithNewline()
     }
 
-    toolChains {
-        clang(Clang)
-        gcc(Gcc) {
-            target("linux_aarch64") {
-                cppCompiler.withArguments { args ->
-                    args << "-march=armv8-a"
-                }
-            }
-        }
-    }    
+    // Palantir's fork of google-java-format rather than the original: it indents four spaces and
+    // wraps at 120 columns, which is what these sources and `.clang-format` already use, where the
+    // original wraps at 100 even under `.aosp()` and would rewrap nearly every line. It also leaves
+    // Javadoc alone by default, so the hand-wrapped prose survives, and it opens the compiler
+    // modules it needs by itself instead of demanding `--add-exports` on the daemon.
+    java {
+        target 'java/cloud/unum/usearch/**/*.java', 'java/test/**/*.java'
+        palantirJavaFormat('2.97.0')
+        removeUnusedImports()
+        // The house grouping the rest of the tree uses: the platform first, then third parties,
+        // then our own package. The formatters sort alphabetically inside each group, and would
+        // flatten the three into one without this.
+        importOrder('java', 'javax', '', 'cloud.unum')
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+
+    // The interop suites are formatted by their own languages' tools, at the same 120 columns the
+    // rest of the tree wraps at.
+    kotlin {
+        target 'java/test/**/*.kt'
+        // ktlint rather than ktfmt: it is the only Kotlin formatter that reads the import layout
+        // from `.editorconfig`, which is how the house grouping survives here as it does in Java.
+        ktlint('1.5.0')
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+
+    scala {
+        target 'java/test/**/*.scala'
+        // Spotless has no `importOrder` for Scala, and scalafmt does not reorder, so the house
+        // grouping in the sources stands as written.
+        scalafmt('3.8.3').configFile('.scalafmt.conf')
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+// The binding reaches the C interface through the FFM API, so there is no boundary of its own to compile: it `dlopen`s
+// `libusearch_shared` and links every verb as a downcall. CMake builds that into `usearchLibraryPath`; point it
+// elsewhere for a different tree.
+ext.usearchLibraryPath = (findProperty("usearchLibraryPath") ?: "$rootDir/build_artifacts").toString()
+
+// Where the engine is staged for the test task's library path and for the JAR to package.
+ext.nativeDirectory = layout.buildDirectory.dir("libs/usearch/shared").get().asFile
+
+// A directory already holding `libusearch_shared`, which skips the CMake tasks entirely. CI builds
+// the engine once and runs the Java, Kotlin and Scala suites against that one artifact; it is also
+// how a suite runs against the brute-force stand-in, whose directory is named directly.
+ext.usearchPrebuilt = (findProperty("usearchPrebuilt") ?: "").toString()
+
+// Points one `Test` task at the staged engine. `System.loadLibrary` reads `java.library.path`, and
+// the loader paths hold the engine's own dependencies, so all three suites need the same three
+// settings and none of them should spell them out again.
+ext.loadsTheEngine = { Test task ->
+    def entries = [project.ext.nativeDirectory.absolutePath, project.ext.usearchLibraryPath]
+    task.dependsOn "stageNativeLibrary"
+    task.jvmArgs "--enable-native-access=ALL-UNNAMED"
+    task.systemProperty "java.library.path", entries.join(File.pathSeparator)
+    ["LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"].each { variable ->
+        task.environment variable,
+            (entries + [System.getenv(variable) ?: ""]).findAll { it }.join(File.pathSeparator)
+    }
+}
+
+// One CMake tree serves the compiler flags, the cross-compilation targets, and the release
+// artifacts, so the SDK has one native build rather than a second one described here. Swap
+// `-DUSEARCH_BUILD_LIBRARIES=1` for `-DUSEARCH_BUILD_STUB=1` to load the brute-force stand-in.
+tasks.register("configureNativeLibrary", Exec) {
+    inputs.files("$rootDir/CMakeLists.txt", "$rootDir/c/CMakeLists.txt", "$rootDir/src/CMakeLists.txt")
+    outputs.file("${project.ext.usearchLibraryPath}/CMakeCache.txt")
+    commandLine "cmake", "-B", project.ext.usearchLibraryPath, "-S", rootDir.toString(),
+        "-DUSEARCH_BUILD_LIBRARIES=1"
+}
+
+tasks.register("compileNativeLibrary", Exec) {
+    dependsOn "configureNativeLibrary"
+    inputs.files(fileTree("$rootDir/src"), fileTree("$rootDir/c"), fileTree("$rootDir/include"))
+    outputs.dir(project.ext.usearchLibraryPath)
+    commandLine "cmake", "--build", project.ext.usearchLibraryPath,
+        "--config", "Release", "--target", "usearch_shared", "--parallel"
+}
+
+// The JAR holds one copy per platform and `Library` extracts the one it needs. A multi-config generator buries its
+// output one directory deeper, so the search is recursive and the staged copies are flattened to bare file names.
+tasks.register("stageNativeLibrary", Copy) {
+    if (project.ext.usearchPrebuilt.isEmpty()) {
+        dependsOn "compileNativeLibrary"
+    }
+    from(project.ext.usearchPrebuilt.isEmpty() ? project.ext.usearchLibraryPath : project.ext.usearchPrebuilt) {
+        include "**/libusearch_shared.so", "**/libusearch_shared.dylib", "**/libusearch_shared.dll"
+        // The stand-in publishes the same file names under `stub/`, so a tree holding both would
+        // flatten two files onto one. The engine wins; point `usearchLibraryPath` at the stub
+        // directory itself to stage that instead.
+        exclude "**/stub/**"
+    }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    eachFile { it.relativePath = new RelativePath(true, it.relativePath.lastName) }
+    includeEmptyDirs = false
+    into project.ext.nativeDirectory
 }
 
 test {
+    useJUnitPlatform()
     forkEvery = 1
 
     dependsOn jar
 
-    // Rearrange test classpath, add compiled JAR instead of main classes
+    // The JAR rather than the loose classes, so the suite exercises what is published.
     classpath = project.sourceSets.test.output + configurations.testRuntimeClasspath + files(jar.archiveFile)
+    loadsTheEngine(it)
 
     // Enable detailed test logging
     testLogging {
@@ -139,115 +204,98 @@ test {
     }
 }
 
-jar {
-    dependsOn("usearchSharedLibrary")
-    
-    // Include all native libraries, organized by platform if possible
-    from("$buildDir/libs/usearch/shared") {
-        include "libusearch.so", "libusearch.dylib", "libusearch.dll"
-        into "usearch-native"
-        
-        // Organize by platform if we can detect it
-        eachFile { details ->
-            String osName = System.getProperty("os.name").toLowerCase()
-            String osArch = System.getProperty("os.arch").toLowerCase()
-            String archName = osArch.contains("64") ? "x86_64" : 
-                             osArch.contains("aarch") || osArch.contains("arm") ? "arm64" : osArch
-            
-            if (details.name.endsWith(".so")) {
-                details.path = "usearch-native/linux-${archName}/${details.name}"
-            } else if (details.name.endsWith(".dylib")) {
-                details.path = "usearch-native/darwin-${archName}/${details.name}"
-            } else if (details.name.endsWith(".dll")) {
-                details.path = "usearch-native/windows-${archName}/${details.name}"
-            }
-        }
+// The Java surface is what Kotlin and Scala consume, so each gets a source set compiled against
+// `main`'s output rather than its sources - exercising what a downstream caller actually sees - and
+// a test task of its own. `check` runs all three, so CI covers the boundary from every side.
+// Each language brings its own test framework; everything else it needs comes from `test`.
+def interopExtensions = [kotlin: "kt", scala: "scala"]
+def interopFrameworks = [
+    kotlin: "org.jetbrains.kotlin:kotlin-test-junit5:2.4.20",
+    scala: "org.scala-lang:scala3-library_3:3.9.0",
+]
+
+interopFrameworks.each { language, framework ->
+    def interop = "${language}Interop"
+    sourceSets.create(interop) {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+        java.srcDirs = []
+        // The suites sit beside the Java ones in their package's directory, picked out by extension.
+        it."$language".srcDirs = ["java/test"]
+        it."$language".include("**/*.${interopExtensions[language]}")
     }
-    
+    configurations."${interop}Implementation".extendsFrom configurations.testImplementation
+    configurations."${interop}RuntimeOnly".extendsFrom configurations.testRuntimeOnly
+    dependencies.add("${interop}Implementation", framework)
+
+    tasks.register("${interop}Test", Test) {
+        description = "Runs the ${language.capitalize()} suite against the published Java surface."
+        group = "verification"
+        testClassesDirs = sourceSets[interop].output.classesDirs
+        classpath = sourceSets[interop].runtimeClasspath
+        useJUnitPlatform()
+        loadsTheEngine(it)
+    }
+    tasks.named("check") { dependsOn "${interop}Test" }
+}
+
+// Gradle's Scala plugin defaults its output target to 8, which Scala 3.9 no longer emits, so it is
+// told the language level the rest of the build already uses.
+tasks.named("compileScalaInteropScala") {
+    scalaCompileOptions.additionalParameters = ["-release", "25"]
+}
+
+jar {
+    dependsOn("stageNativeLibrary")
+
+    // Include all native libraries with their platform-specific directory structure
+    from(project.ext.nativeDirectory) {
+        include "**/*"
+        into "usearch-native"
+    }
+
     from sourceSets.main.output
 }
 
-signing {
-    def signingKey = findProperty("signingKey")
-    def signingPassword = findProperty("signingPassword")
-    useInMemoryPgpKeys(signingKey, signingPassword)
-    sign publishing.publications
-}
+// Separate task for creating a fat JAR with all platform native libraries
+// This is used in CI/CD where we pre-download all platform libraries
+task fatJar(type: Jar) {
+    archiveClassifier = ''
+    archiveBaseName = 'usearch'
 
-publishing {
-    publications {
-        library(MavenPublication) {
-            from components.java
-            
-            artifact sourcesJar
-            artifact javadocJar
+    from sourceSets.main.output
 
-            signing {
-                sign publishing.publications.library
-            }
-
-            pom {
-                name = "USearch"
-                description = "Smaller & Faster Single-File Vector Search Engine from Unum"
-                url = "https://github.com/unum-cloud/usearch"
-
-                licenses {
-                    license {
-                        name = 'The Apache License, Version 2.0'
-                        url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
-                    }
-                }
-
-                scm {
-                    connection = 'scm:git:git://github.com/unum-cloud/usearch.git'
-                    developerConnection = 'scm:git:ssh://github.com/unum-cloud/usearch.git'
-                    url = 'https://github.com/unum-cloud/usearch'
-                }
-
-                developers {
-                    developer {
-                        id = 'ashvardanian'
-                        name = 'Ash Vardanian'
-                        email = 'ash.vardanian@unum.cloud'
-                    }
-                }
-            }
-        }
+    // Include pre-built native libraries from all platforms
+    from("build/libs/usearch/shared") {
+        include "**/*"
+        into "usearch-native"
     }
 
+    manifest {
+        attributes 'Implementation-Title': 'USearch',
+                   'Implementation-Version': version,
+                   'Implementation-URL': 'https://www.unum.cloud/docs/usearch/java'
+    }
 
-    // Maven Central via central.sonatype.com would be great, but it doesn't support Gradle yet :(
-    // Info: https://central.sonatype.org/publish/publish-portal-gradle/
-    /*
-    repositories {
-        maven {
-            name = "MavenCentral"
-            url = "https://central.sonatype.com/api/v1/publisher/upload"
-            credentials {
-                username = System.getenv("MAVEN_CENTRAL_USERNAME") 
-                password = System.getenv("MAVEN_CENTRAL_TOKEN")
+    // Log what we're packaging for transparency
+    doFirst {
+        def nativeDir = file("build/libs/usearch/shared")
+        println "Looking for native libraries in: ${nativeDir.absolutePath}"
+        println "Directory exists: ${nativeDir.exists()}"
+        if (nativeDir.exists()) {
+            def platforms = []
+            nativeDir.eachDir { platforms.add(it.name) }
+            println "Found ${platforms.size()} platform directories: ${platforms}"
+            if (platforms.size() > 0) {
+                println "Packaging native libraries for platforms: ${platforms.join(', ')}"
+            } else {
+                println "ERROR: Native library directory exists but contains no platform subdirectories"
+                println "Directory contents:"
+                nativeDir.eachFile { println "  - ${it.name} (${it.isDirectory() ? 'dir' : 'file'})" }
+                throw new GradleException("No platform directories found in build/libs/usearch/shared")
             }
-            authentication {
-                basic(BasicAuthentication)
-            }
+        } else {
+            throw new GradleException("Native libraries directory not found at build/libs/usearch/shared - ensure native libraries are downloaded first")
         }
     }
-    */
-
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = "https://maven.pkg.github.com/unum-cloud/usearch"
-            credentials {
-                username = System.getenv("GITHUB_ACTOR")
-                password = System.getenv("GITHUB_TOKEN")
-            }
-        }
-    }
-}
-
-// Ensure that the native library is built before the Java code
-compileJava.dependsOn tasks.withType(SharedLibraryBinarySpec)
-tasks.named("processResources").configure {
-    dependsOn tasks.named("linkUsearchSharedLibrary")
 }

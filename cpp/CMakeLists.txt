@@ -1,20 +1,33 @@
-if (USEARCH_BUILD_TEST_CPP)
-    add_executable(test_cpp test.cpp)
-    setup_target(test_cpp)
-    include(CTest)
-    enable_testing()
-    add_test(NAME test_cpp COMMAND test_cpp)
+# The header-only C++ SDK over the C interface: `cpp/usearch/*.hpp` include only the C headers `usearch::abi` carries
+# and the standard library, which the interface target enforces, so a consumer linking `usearch::cpp` gets the archive
+# and sees no engine header.
+add_library(usearch_cpp INTERFACE)
+add_library(usearch::cpp ALIAS usearch_cpp)
+set_target_properties(usearch_cpp PROPERTIES EXPORT_NAME cpp)
+target_include_directories(
+    usearch_cpp INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/cpp> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+target_link_libraries(usearch_cpp INTERFACE usearch::abi usearch::static)
+target_compile_features(usearch_cpp INTERFACE cxx_std_23)
 
-    target_include_directories(test_cpp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../stringzilla/include)
-
-    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        target_compile_options(test_cpp PRIVATE -Wno-vla -Wno-unused-function -Wno-cast-function-type)
-    endif ()
+# The smoke test against the engine, linked as the C one is. It skips `usearch_setup_target`, whose SPDK archives the
+# engine's archive already carries in its interface, and takes only the warnings and sanitizers from it.
+if (USEARCH_BUILD_TEST AND USEARCH_BUILD_LIBRARIES)
+    add_executable(usearch_test_cpp test.cpp)
+    target_link_libraries(
+        usearch_test_cpp PRIVATE usearch::cpp fmt::fmt ${USEARCH_PUNNED_LIBRARIES} usearch_warnings usearch_sanitizers
+    )
+    add_test(NAME usearch_test_cpp COMMAND usearch_test_cpp)
 endif ()
 
-if (USEARCH_BUILD_BENCH_CPP)
-    include(clipp)
-    add_executable(bench_cpp bench.cpp)
-    setup_target(bench_cpp)
-    target_include_directories(bench_cpp PRIVATE ${clipp_SOURCE_DIR}/include)
+# The same test against the stand-in, which builds without the engine, so an SDK header reaching past `c/` fails to
+# compile here. It takes the SDK's headers rather than `usearch::cpp`, which would link the engine's archive.
+if (USEARCH_BUILD_TEST AND USEARCH_BUILD_STUB)
+    add_executable(usearch_test_cpp_stub test.cpp)
+    target_include_directories(usearch_test_cpp_stub PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(usearch_test_cpp_stub PRIVATE cxx_std_23)
+    target_link_libraries(
+        usearch_test_cpp_stub PRIVATE usearch::abi usearch_static_stub fmt::fmt usearch_warnings usearch_sanitizers
+    )
+    add_test(NAME usearch_test_cpp_stub COMMAND usearch_test_cpp_stub)
 endif ()

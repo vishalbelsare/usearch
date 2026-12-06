@@ -1,11 +1,63 @@
 cff-version: 1.2.0
+title: "USearch: One Proximity Graph for Search, Sparse Products & Attention across RAM, VRAM & NVMe"
 message: "If you use this software, please cite it as below."
+type: software
+license: Apache-2.0
+repository-code: https://github.com/unum-cloud/USearch
+url: https://www.unum.cloud/docs/usearch
+doi: 10.5281/zenodo.7949415
+abstract: >-
+  USearch is an open-source proximity-graph index for nearest-neighbor search over dense vectors,
+  sequences, shapes and geospatial sets. The same graph serves as a sparse operand, folding sparse
+  matrix products, late-interaction MaxSim scoring and softmax attention into its traversal, and
+  one checkpoint opens in RAM, on NVMe drives, or in the VRAM of NVIDIA, AMD and Apple GPUs without
+  being rewritten. Its core is a header-only C++ 23 library with no external dependencies, and
+  ClickHouse, DuckDB, ScyllaDB and YugabyteDB embed it for vector search.
+keywords:
+  - nearest-neighbor search
+  - vector search
+  - similarity search
+  - sequence search
+  - edit distance
+  - shape search
+  - point clouds
+  - geospatial search
+  - proximity graph
+  - sparse matrix multiplication
+  - attention
+  - ram
+  - vram
+  - nvme
+  - gpu
+
 authors:
-  - family-names: "Vardanian"
-    given-names: "Ash"
-    orcid: "https://orcid.org/0000-0002-4882-1815"
-title: "USearch by Unum Cloud"
-version: 2.19.9
-doi: 10.5281/zenodo.7949416
-date-released: 2023-10-22
-url: "https://github.com/unum-cloud/usearch"
+  - family-names: Vardanian
+    given-names: Ash
+    alias: ashvardanian
+    orcid: https://orcid.org/0000-0002-4882-1815
+
+references:
+  - type: article
+    title: "Scaling Vector Search with Intel and USearch"
+    url: https://www.unum.cloud/blog/2023-11-07-scaling-vector-search-with-intel
+    authors:
+      - family-names: Vardanian
+        given-names: Ash
+  - type: article
+    title: "Porting a C++ Library to 10 Languages"
+    url: https://ashvardanian.com/posts/porting-cpp-library-to-ten-languages/
+    authors:
+      - family-names: Vardanian
+        given-names: Ash
+  - type: article
+    title: "Abusing Vector Search for Fun and Profit"
+    url: https://ashvardanian.com/posts/abusing-vector-search
+    authors:
+      - family-names: Vardanian
+        given-names: Ash
+  - type: article
+    title: "Combinatorial Stable Marriages for Semantic Search"
+    url: https://ashvardanian.com/posts/searching-stable-marriages
+    authors:
+      - family-names: Vardanian
+        given-names: Ash
